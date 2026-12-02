@@ -28,6 +28,13 @@ import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { CategoryId, StudyEvent } from '../types';
 import { toDateKey } from '../utils/calendarMath';
+import {
+  formatFirestoreActionError,
+  isValidInviteCodeFormat,
+  normalizeClockTime,
+  normalizeDateKey,
+  normalizeInviteCode,
+} from '../utils/firebaseHelpers';
 
 interface GroupMembershipDoc {
   groupId: string;
@@ -106,9 +113,17 @@ export const CommunityView: React.FC = () => {
   const [shareNotes, setShareNotes] = useState('');
   const [selectedPersonalEventId, setSelectedPersonalEventId] = useState('');
 
+  const reportFirestoreError = (err: unknown, op: OperationType, path: string, fallback?: string) => {
+    try {
+      handleFirestoreError(err, op, path);
+    } catch (formatted) {
+      setActionError(formatFirestoreActionError(formatted, fallback));
+    }
+  };
+
   // Load user memberships & discoverable public groups when signed in
   useEffect(() => {
-    if (!authReady || !user) {
+    if (!authReady || !user || !user.emailVerified) {
       setMyGroups([]);
       setPublicGroups([]);
       setSelectedGroupId('');
@@ -121,11 +136,11 @@ export const CommunityView: React.FC = () => {
       (snap) => {
         const list = snap.docs.map((d) => d.data() as GroupMembershipDoc);
         setMyGroups(list);
-        if (!selectedGroupId && list.length > 0) {
-          setSelectedGroupId(list[0].groupId);
+        if (list.length > 0) {
+          setSelectedGroupId((prev) => prev || list[0].groupId);
         }
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, memPath)
+      (err) => reportFirestoreError(err, OperationType.LIST, memPath, 'Unable to load your study groups.')
     );
 
     const pubQuery = query(collection(db, 'studyGroups'), where('isPublic', '==', true));
@@ -134,18 +149,18 @@ export const CommunityView: React.FC = () => {
       (snap) => {
         setPublicGroups(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudyGroupDoc, 'id'>) })));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'studyGroups')
+      (err) => reportFirestoreError(err, OperationType.LIST, 'studyGroups', 'Unable to load public study groups.')
     );
 
     return () => {
       unsubMem();
       unsubPub();
     };
-  }, [authReady, user, selectedGroupId]);
+  }, [authReady, user]);
 
   // Load selected group details, members, and shared schedules
   useEffect(() => {
-    if (!authReady || !user || !selectedGroupId) {
+    if (!authReady || !user || !user.emailVerified || !selectedGroupId) {
       setActiveGroup(null);
       setMembers([]);
       setSharedSchedules([]);
@@ -162,7 +177,7 @@ export const CommunityView: React.FC = () => {
           setActiveGroup(null);
         }
       },
-      (err) => handleFirestoreError(err, OperationType.GET, groupPath)
+      (err) => reportFirestoreError(err, OperationType.GET, groupPath, 'Unable to load selected study group.')
     );
 
     const membersPath = `studyGroups/${selectedGroupId}/members`;
@@ -171,7 +186,7 @@ export const CommunityView: React.FC = () => {
       (snap) => {
         setMembers(snap.docs.map((d) => d.data() as MemberDoc));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, membersPath)
+      (err) => reportFirestoreError(err, OperationType.LIST, membersPath, 'Unable to load group members.')
     );
 
     const schedPath = `studyGroups/${selectedGroupId}/sharedSchedules`;
@@ -186,7 +201,7 @@ export const CommunityView: React.FC = () => {
           snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SharedScheduleDoc, 'id'>) }))
         );
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, schedPath)
+      (err) => reportFirestoreError(err, OperationType.LIST, schedPath, 'Unable to load shared schedules.')
     );
 
     return () => {
@@ -198,13 +213,18 @@ export const CommunityView: React.FC = () => {
 
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !groupName.trim()) return;
+    if (!user) return;
     setActionError(null);
+
+    const safeName = groupName.trim().slice(0, 80);
+    if (safeName.length < 2) {
+      setActionError('Group name must be at least 2 characters.');
+      return;
+    }
 
     const groupId = `grp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const inviteCode = makeInviteCode();
     const displayName = (user.displayName || user.email?.split('@')[0] || 'Student').slice(0, 80);
-    const safeName = groupName.trim().slice(0, 80);
     const safeDesc = groupDesc.trim().slice(0, 300);
     const safeSubject = groupSubject.trim().slice(0, 40) || 'General';
 
@@ -246,15 +266,34 @@ export const CommunityView: React.FC = () => {
       setGroupDesc('');
       setSelectedGroupId(groupId);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to create group.');
+      reportFirestoreError(err, OperationType.CREATE, `studyGroups/${groupId}`, 'Unable to create study group.');
     }
   };
 
   const joinGroupRecord = async (groupId: string, name: string, subjectFocus: string) => {
     if (!user) return;
     setActionError(null);
+
+    if (myGroups.some((g) => g.groupId === groupId)) {
+      setSelectedGroupId(groupId);
+      return;
+    }
+
     const displayName = (user.displayName || user.email?.split('@')[0] || 'Student').slice(0, 80);
+    const safeName = name.trim().slice(0, 80);
+    const safeSubject = subjectFocus.trim().slice(0, 40) || 'General';
+    if (safeName.length < 2) {
+      setActionError('Group name is invalid.');
+      return;
+    }
+
     try {
+      const existingMemberSnap = await getDoc(doc(db, 'studyGroups', groupId, 'members', user.uid));
+      if (existingMemberSnap.exists()) {
+        setSelectedGroupId(groupId);
+        return;
+      }
+
       const batch = writeBatch(db);
       batch.set(doc(db, 'studyGroups', groupId, 'members', user.uid), {
         uid: user.uid,
@@ -264,23 +303,29 @@ export const CommunityView: React.FC = () => {
       });
       batch.set(doc(db, 'users', user.uid, 'groupMemberships', groupId), {
         groupId,
-        groupName: name.slice(0, 80),
-        subjectFocus: subjectFocus.slice(0, 40),
+        groupName: safeName,
+        subjectFocus: safeSubject,
         role: 'member',
         joinedAt: serverTimestamp(),
       });
       await batch.commit();
       setSelectedGroupId(groupId);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to join study group.');
+      reportFirestoreError(
+        err,
+        OperationType.CREATE,
+        `studyGroups/${groupId}/members/${user.uid}`,
+        'Unable to join study group.'
+      );
     }
   };
 
   const handleJoinByCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    const code = inviteInput.trim().toUpperCase();
-    if (!/^[A-Z0-9]{6,12}$/.test(code)) {
+    setActionError(null);
+    const code = normalizeInviteCode(inviteInput);
+    if (!isValidInviteCodeFormat(code)) {
       setActionError('Enter a valid 6–12 character alphanumeric invite code.');
       return;
     }
@@ -294,16 +339,40 @@ export const CommunityView: React.FC = () => {
       await joinGroupRecord(inv.groupId, inv.groupName, inv.subjectFocus);
       setInviteInput('');
     } catch (err) {
-      handleFirestoreError(err, OperationType.GET, `groupInvites/${code}`);
+      reportFirestoreError(err, OperationType.GET, `groupInvites/${code}`, 'Unable to look up invite code.');
+    }
+  };
+
+  const handleLeaveGroup = async (groupId: string) => {
+    if (!user) return;
+    setActionError(null);
+    try {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'studyGroups', groupId, 'members', user.uid));
+      batch.delete(doc(db, 'users', user.uid, 'groupMemberships', groupId));
+      await batch.commit();
+      if (selectedGroupId === groupId) {
+        setSelectedGroupId('');
+      }
+    } catch (err) {
+      reportFirestoreError(
+        err,
+        OperationType.DELETE,
+        `studyGroups/${groupId}/members/${user.uid}`,
+        'Unable to leave study group.'
+      );
     }
   };
 
   const handleShareSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !selectedGroupId || !shareTitle.trim()) return;
+    if (!user || !selectedGroupId) return;
+    const safeTitle = shareTitle.trim().slice(0, 120);
+    if (!safeTitle) return;
     setActionError(null);
     const scheduleId = `sch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const authorName = (user.displayName || user.email?.split('@')[0] || 'Student').slice(0, 80);
+    const fallbackDate = toDateKey(new Date());
 
     try {
       const batch = writeBatch(db);
@@ -311,11 +380,11 @@ export const CommunityView: React.FC = () => {
         groupId: selectedGroupId,
         authorId: user.uid,
         authorName,
-        title: shareTitle.trim().slice(0, 120),
-        category: shareCategory.slice(0, 40),
-        date: shareDate,
-        startTime: shareStart,
-        endTime: shareEnd,
+        title: safeTitle,
+        category: (shareCategory || 'other').slice(0, 40),
+        date: normalizeDateKey(shareDate, fallbackDate),
+        startTime: normalizeClockTime(shareStart, '16:00'),
+        endTime: normalizeClockTime(shareEnd, '17:30'),
         description: 'Shared with study group',
         notes: shareNotes.trim().slice(0, 400),
         createdAt: serverTimestamp(),
@@ -325,10 +394,11 @@ export const CommunityView: React.FC = () => {
       setShareTitle('');
       setShareNotes('');
     } catch (err) {
-      handleFirestoreError(
+      reportFirestoreError(
         err,
         OperationType.CREATE,
-        `studyGroups/${selectedGroupId}/sharedSchedules/${scheduleId}`
+        `studyGroups/${selectedGroupId}/sharedSchedules/${scheduleId}`,
+        'Unable to share study block.'
       );
     }
   };
@@ -336,8 +406,10 @@ export const CommunityView: React.FC = () => {
   const handleShareExistingEvent = async () => {
     const ev = activeWorkspace.events.find((e) => e.id === selectedPersonalEventId);
     if (!ev || !user || !selectedGroupId) return;
+    setActionError(null);
     const scheduleId = `sch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const authorName = (user.displayName || user.email?.split('@')[0] || 'Student').slice(0, 80);
+    const fallbackDate = toDateKey(new Date());
 
     try {
       const batch = writeBatch(db);
@@ -345,11 +417,11 @@ export const CommunityView: React.FC = () => {
         groupId: selectedGroupId,
         authorId: user.uid,
         authorName,
-        title: ev.title.slice(0, 120),
-        category: ev.category.slice(0, 40),
-        date: ev.date,
-        startTime: ev.startTime,
-        endTime: ev.endTime,
+        title: (ev.title.trim() || 'Study Block').slice(0, 120),
+        category: (ev.category || 'other').slice(0, 40),
+        date: normalizeDateKey(ev.date, fallbackDate),
+        startTime: normalizeClockTime(ev.startTime, '09:00'),
+        endTime: normalizeClockTime(ev.endTime, '10:00'),
         description: (ev.description || 'Shared calendar block').slice(0, 400),
         notes: (ev.notes || '').slice(0, 400),
         createdAt: serverTimestamp(),
@@ -358,23 +430,26 @@ export const CommunityView: React.FC = () => {
       await batch.commit();
       setSelectedPersonalEventId('');
     } catch (err) {
-      handleFirestoreError(
+      reportFirestoreError(
         err,
         OperationType.CREATE,
-        `studyGroups/${selectedGroupId}/sharedSchedules/${scheduleId}`
+        `studyGroups/${selectedGroupId}/sharedSchedules/${scheduleId}`,
+        'Unable to publish calendar event.'
       );
     }
   };
 
   const handleDeleteSharedSchedule = async (scheduleId: string) => {
     if (!selectedGroupId) return;
+    setActionError(null);
     try {
       await deleteDoc(doc(db, 'studyGroups', selectedGroupId, 'sharedSchedules', scheduleId));
     } catch (err) {
-      handleFirestoreError(
+      reportFirestoreError(
         err,
         OperationType.DELETE,
-        `studyGroups/${selectedGroupId}/sharedSchedules/${scheduleId}`
+        `studyGroups/${selectedGroupId}/sharedSchedules/${scheduleId}`,
+        'Unable to delete shared session.'
       );
     }
   };
@@ -443,6 +518,24 @@ export const CommunityView: React.FC = () => {
     );
   }
 
+  if (!user.emailVerified) {
+    return (
+      <div className="glass-panel p-8 max-w-xl mx-auto text-center space-y-4">
+        <h2 className="font-display text-lg font-bold">Verify Your Email to Access Study Groups</h2>
+        <p className="text-xs text-[var(--cadence-text-muted)] leading-relaxed">
+          Community groups require a verified email address on your signed-in account. Please sign in with a verified Google account.
+        </p>
+        <button
+          type="button"
+          onClick={signOut}
+          className="px-4 py-2 rounded-lg border border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--cadence-surface-muted)]"
+        >
+          <LogOut className="w-3.5 h-3.5" /> Sign Out
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       {/* Signed-in Account Bar */}
@@ -477,8 +570,10 @@ export const CommunityView: React.FC = () => {
         </button>
       </section>
 
-      {actionError && (
-        <div className="glass-panel p-3.5 border-red-500/40 text-xs text-red-500">{actionError}</div>
+      {(authError || actionError) && (
+        <div className="glass-panel p-3.5 border-red-500/40 text-xs text-red-500">
+          {actionError || authError}
+        </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -644,18 +739,29 @@ export const CommunityView: React.FC = () => {
                       {activeGroup.isPublic ? 'Public Group' : 'Private Invite-Only'}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(activeGroup.inviteCode);
-                      setCopiedCode(true);
-                      window.setTimeout(() => setCopiedCode(false), 1800);
-                    }}
-                    className="px-3 py-1.5 rounded-lg border border-[var(--cadence-border)] text-xs font-mono-tabular inline-flex items-center gap-1.5 hover:bg-[var(--cadence-surface-muted)]"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    {copiedCode ? 'Copied Code' : `Code: ${activeGroup.inviteCode}`}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(activeGroup.inviteCode);
+                        setCopiedCode(true);
+                        window.setTimeout(() => setCopiedCode(false), 1800);
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-[var(--cadence-border)] text-xs font-mono-tabular inline-flex items-center gap-1.5 hover:bg-[var(--cadence-surface-muted)]"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      {copiedCode ? 'Copied Code' : `Code: ${activeGroup.inviteCode}`}
+                    </button>
+                    {activeGroup.ownerId !== user.uid && (
+                      <button
+                        type="button"
+                        onClick={() => handleLeaveGroup(activeGroup.id)}
+                        className="px-3 py-1.5 rounded-lg border border-red-500/30 text-xs text-red-500 hover:bg-red-500/10"
+                      >
+                        Leave Group
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {activeGroup.description && (
                   <p className="text-xs text-[var(--cadence-text-muted)]">{activeGroup.description}</p>

@@ -648,6 +648,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   blurIntensity: 20,
   borderRadius: 20,
   fontFamily: 'arial',
+  numberFontFamily: 'arial',
   fontSize: 15,
   density: 'comfortable',
   animationsEnabled: true,

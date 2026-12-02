@@ -1,0 +1,18 @@
+{
+  "name": "Cadence OMNIA — Study Calendar & Productivity OS",
+  "short_name": "Cadence",
+  "description": "All-in-one study calendar, scheduler, focus timers, ambient audio, knowledge graph, labs, and productivity workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

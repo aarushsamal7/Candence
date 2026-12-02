@@ -117,6 +117,20 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidEncryptedDiary(data, userId, entryId) {
+      return data.keys().hasAll(['entryId', 'ownerId', 'salt', 'iv', 'ciphertext', 'iterations', 'updatedAt'])
+        && data.keys().hasOnly(['entryId', 'ownerId', 'salt', 'iv', 'ciphertext', 'iterations', 'updatedAt'])
+        && data.entryId == entryId
+        && isValidId(data.entryId)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.salt is string && data.salt.size() >= 8 && data.salt.size() <= 128
+        && data.iv is string && data.iv.size() >= 8 && data.iv.size() <= 128
+        && data.ciphertext is string && data.ciphertext.size() >= 8 && data.ciphertext.size() <= 120000
+        && data.iterations is number && data.iterations >= 10000 && data.iterations <= 1000000
+        && data.updatedAt is timestamp;
+    }
+
     // Private User Profiles (PII Isolation: owner-only read & write)
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -148,11 +162,31 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isValidId(userId) && isValidId(groupId) && isOwner(userId);
       }
+
+      // End-to-end client-encrypted diary backups (owner-only strict isolation)
+      match /encryptedDiary/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidEncryptedDiary(incoming(), userId, entryId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidEncryptedDiary(incoming(), userId, entryId)
+          && incoming().entryId == existing().entryId
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['salt', 'iv', 'ciphertext', 'iterations', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
     }
 
     // Study Groups
     match /studyGroups/{groupId} {
-      allow get: if isValidId(groupId) && isSignedIn() && (existing().isPublic == true || isGroupMember(groupId));
+      allow get: if isValidId(groupId) && isSignedIn() && (resource == null || existing().isPublic == true || isGroupMember(groupId));
       allow list: if isSignedIn() && resource.data.isPublic == true;
       allow create: if isValidId(groupId)
         && isSignedIn()
@@ -215,6 +249,7 @@ service cloud.firestore {
         allow delete: if isValidId(groupId)
           && isValidId(scheduleId)
           && isGroupMember(groupId)
+          && resource != null
           && (existing().authorId == request.auth.uid || isGroupOwner(groupId));
       }
     }
@@ -231,7 +266,7 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/studyGroups/$(incoming().groupId))
         && getAfter(/databases/$(database)/documents/studyGroups/$(incoming().groupId)).data.ownerId == request.auth.uid;
       allow update: if false;
-      allow delete: if isValidInviteCode(inviteCode) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow delete: if isValidInviteCode(inviteCode) && isSignedIn() && resource != null && existing().ownerId == request.auth.uid;
     }
   }
 }

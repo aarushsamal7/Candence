@@ -1,3 +1,5 @@
+import type { UniverseNavSection } from './omniaUniverse';
+
 export type NavSection =
   | 'home'
   | 'calendar'
@@ -22,7 +24,18 @@ export type NavSection =
   | 'spotify'
   | 'community'
   | 'blocker'
-  | 'settings';
+  | 'studio'
+  | 'utilities'
+  | 'knowledge'
+  | 'labs'
+  | 'automation'
+  | 'files'
+  | 'profile'
+  | 'integrations'
+  | 'lab'
+  | 'developer'
+  | 'settings'
+  | UniverseNavSection;
 
 export type CalendarViewMode =
   | 'daily'
@@ -582,6 +595,15 @@ export interface BlockerSettings {
   windows: BlockerWindow[];
 }
 
+export type FontFamilyChoice =
+  | 'arial'
+  | 'dm-sans'
+  | 'plus-jakarta'
+  | 'fraunces'
+  | 'jetbrains-mono';
+
+export type NumberFontFamilyChoice = 'match' | FontFamilyChoice;
+
 export interface AppSettings {
   themeId: ThemeId;
   colorMode: 'light' | 'dark' | 'auto';
@@ -598,7 +620,8 @@ export interface AppSettings {
   transparency: number; // 40..100
   blurIntensity: number; // 0..32
   borderRadius: number; // 6..24
-  fontFamily: 'arial' | 'dm-sans' | 'plus-jakarta' | 'fraunces' | 'jetbrains-mono';
+  fontFamily: FontFamilyChoice;
+  numberFontFamily: NumberFontFamilyChoice;
   fontSize: number; // 13..18
   density: 'compact' | 'comfortable' | 'spacious';
   animationsEnabled: boolean;

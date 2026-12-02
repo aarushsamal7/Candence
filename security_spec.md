@@ -6,6 +6,7 @@
 3. **Zero Privilege Escalation**: A user joining a group at `/studyGroups/{groupId}/members/{memberId}` can only create a record with `memberId == request.auth.uid`, `uid == request.auth.uid`, and `role == 'member'` (unless they are the verified `ownerId` of the parent group, in which case `role == 'owner'`).
 4. **Immutable Ownership & Timestamps**: `ownerId`, `authorId`, `groupId`, and `createdAt` cannot change after creation; `createdAt` and `updatedAt` must equal `request.time`.
 5. **No Blanket Reads / List Queries**: `groupInvites` forbids `list`; `studyGroups` only allows `list` where `resource.data.isPublic == true`.
+6. **Zero-Plaintext Encrypted Diary Isolation**: `/users/{userId}/encryptedDiary/{entryId}` is readable and writable exclusively by `isOwner(userId)` with verified email, enforces `ownerId == userId == request.auth.uid`, validates bounded ciphertext payloads, and prevents list scraping by non-owners (`allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid`).
 
 ## 2. Dirty Dozen Adversarial Payloads
 1. **Identity Spoofing on Profile**: Create `/users/victim_uid` while signed in as `attacker_uid` -> `PERMISSION_DENIED`.

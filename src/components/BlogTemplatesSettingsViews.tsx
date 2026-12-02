@@ -2,7 +2,15 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Bookmark, Check, Download, Plus, RotateCcw, Upload } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BLOG_ARTICLES, THEME_PRESETS } from '../data/seedData';
-import { AppSettings, BackgroundIllustrationId, BlogArticle, ColorModeChoice, StudyEvent, ThemeId } from '../types';
+import {
+  AppSettings,
+  BackgroundIllustrationId,
+  BlogArticle,
+  ColorModeChoice,
+  NumberFontFamilyChoice,
+  StudyEvent,
+  ThemeId,
+} from '../types';
 import { addDays, toDateKey } from '../utils/calendarMath';
 
 export const BlogView: React.FC = () => {
@@ -515,7 +523,7 @@ export const SettingsView: React.FC = () => {
         )}
 
         {/* Fine-grain Liquid Glass & Typography Controls */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-2 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2 text-xs">
           <div>
             <label className="block text-[var(--cadence-text-muted)] mb-1">
               Glass Opacity: <span className="font-mono-tabular">{settings.transparency}%</span>
@@ -556,8 +564,12 @@ export const SettingsView: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-[var(--cadence-text-muted)] mb-1">Font Family</label>
+            <label htmlFor="settings-text-font" className="block text-[var(--cadence-text-muted)] mb-1">
+              Text Font Family
+            </label>
             <select
+              id="settings-text-font"
+              aria-label="Text font family"
               value={settings.fontFamily}
               onChange={(e) =>
                 updateSettings({ fontFamily: e.target.value as AppSettings['fontFamily'] })
@@ -572,6 +584,29 @@ export const SettingsView: React.FC = () => {
             </select>
           </div>
           <div>
+            <label htmlFor="settings-number-font" className="block text-[var(--cadence-text-muted)] mb-1">
+              Numbers Font (Clocks, Timers &amp; Stats)
+            </label>
+            <select
+              id="settings-number-font"
+              aria-label="Numbers font family"
+              value={settings.numberFontFamily ?? 'arial'}
+              onChange={(e) =>
+                updateSettings({
+                  numberFontFamily: e.target.value as NumberFontFamilyChoice,
+                })
+              }
+              className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--cadence-surface-muted)] border border-[var(--cadence-border)]"
+            >
+              <option value="arial">Arial / Arial Bold</option>
+              <option value="jetbrains-mono">JetBrains Mono</option>
+              <option value="plus-jakarta">Plus Jakarta Sans</option>
+              <option value="dm-sans">DM Sans</option>
+              <option value="fraunces">Fraunces Editorial</option>
+              <option value="match">Match Text Font</option>
+            </select>
+          </div>
+          <div>
             <label className="block text-[var(--cadence-text-muted)] mb-1">
               Base Font Size: <span className="font-mono-tabular">{settings.fontSize}px</span>
             </label>
@@ -583,6 +618,18 @@ export const SettingsView: React.FC = () => {
               onChange={(e) => updateSettings({ fontSize: Number(e.target.value) })}
               className="w-full accent-[var(--cadence-accent)]"
             />
+          </div>
+        </div>
+
+        <div className="p-3 rounded-xl bg-[var(--cadence-surface-muted)]/60 border border-[var(--cadence-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <span className="text-[var(--cadence-text-muted)]">
+            Live Typography Sample
+          </span>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="font-bold">Heading &amp; Text Sample</span>
+            <span className="font-mono-tabular text-sm font-bold text-[var(--cadence-accent)]">
+              09:45:12 · 25:00 · 84% · 12.5h
+            </span>
           </div>
         </div>
       </section>

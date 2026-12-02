@@ -12,7 +12,13 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
-import { ScrollReveal } from './MotionPrimitives';
+import {
+  AnimatedCounter,
+  InteractiveGlassCard,
+  KineticText,
+  MagneticButton,
+  ScrollReveal,
+} from './MotionPrimitives';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { DAILY_QUOTES, MUSIC_TRACKS, SOUND_PRESETS } from '../data/seedData';
@@ -269,7 +275,10 @@ export const HomeDashboard: React.FC = () => {
                 )}
               </div>
               <h2 className="font-display text-3xl font-bold tracking-tight">
-                {greeting}, {settings.userName === 'Student' && user?.displayName ? user.displayName : settings.userName}
+                <KineticText
+                  text={`${greeting}, ${settings.userName === 'Student' && user?.displayName ? user.displayName : settings.userName}`}
+                  mode="words"
+                />
               </h2>
               <p className="text-sm text-[var(--cadence-text-muted)] max-w-2xl">
                 {todayEvents.length} scheduled {todayEvents.length === 1 ? 'block' : 'blocks'} today ·{' '}
@@ -321,13 +330,13 @@ export const HomeDashboard: React.FC = () => {
                     : 'Ready for deep focus'}
                 </div>
               </div>
-              <button
+              <MagneticButton
                 type="button"
                 onClick={() => setActiveNav('calendar')}
                 className="px-4 py-2.5 rounded-full bg-[var(--cadence-accent)] text-[var(--cadence-accent-fg)] text-xs font-bold whitespace-nowrap shrink-0 hover:opacity-90 inline-flex items-center gap-1.5"
               >
                 Open Calendar <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
+              </MagneticButton>
             </div>
           </div>
         );
@@ -441,7 +450,9 @@ export const HomeDashboard: React.FC = () => {
                       style={{ transition: 'stroke-dashoffset 350ms ease' }}
                     />
                   </svg>
-                  <span className="absolute font-mono-tabular text-[11px] font-bold">{pct}%</span>
+                  <span className="absolute font-mono-tabular text-[11px] font-bold">
+                    <AnimatedCounter value={pct} suffix="%" />
+                  </span>
                 </div>
                 <div>
                   <div className="font-mono-tabular text-3xl font-bold tracking-tight">
@@ -907,26 +918,26 @@ export const HomeDashboard: React.FC = () => {
             <ScrollReveal
               key={w.id}
               delay={idx * 0.04}
+              variant={idx === 0 ? 'blur-focus' : idx % 3 === 0 ? 'scale-in' : 'fade-up'}
               className={getSpanClass(w.size)}
             >
-              <section
+              <InteractiveGlassCard
                 draggable
+                featured={w.id === 'w-hero'}
                 onDragStart={() => setDragWidgetId(w.id)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => handleDropWidget(w.id)}
-                className={`glass-panel bento-card h-full p-5 relative group ${
-                  w.id === 'w-hero' ? 'glass-panel-featured' : ''
-                }`}
+                className="h-full p-5 group"
               >
                 <div
-                  className="absolute top-3 left-3 opacity-0 group-hover:opacity-60 transition-opacity cursor-grab"
+                  className="absolute top-3 left-3 opacity-0 group-hover:opacity-60 transition-opacity cursor-grab z-10"
                   title="Drag to reorder widget"
                   aria-hidden="true"
                 >
                   <GripVertical className="w-3.5 h-3.5" />
                 </div>
                 {renderWidget(w.id)}
-              </section>
+              </InteractiveGlassCard>
             </ScrollReveal>
           ))}
       </div>

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, BellOff, Menu, Moon, Palette, Plus, Search, Sun, User, X } from 'lucide-react';
+import { Bell, BellOff, Grid, Menu, Moon, Palette, Plus, Search, Sliders, Sun, User, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { useOmnia } from '../context/OmniaContext';
 import { ColorModeChoice } from '../types';
 import { NAV_ITEMS } from './Sidebar';
 
@@ -27,6 +28,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
     mutateWorkspace,
   } = useApp();
   const { user } = useAuth();
+  const { setLauncherOpen, setControlCentreOpen } = useOmnia();
 
   const [now, setNow] = useState(() => new Date());
   const [notifOpen, setNotifOpen] = useState(false);
@@ -108,6 +110,26 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
           <Search className="w-3.5 h-3.5" />
           <span className="hidden xl:inline">Search or jump...</span>
           <kbd className="hidden lg:inline font-mono-tabular text-[11px] opacity-75">⌘K</kbd>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setLauncherOpen(true)}
+          aria-label="Open OMNIA App Launcher"
+          title="App Launcher"
+          className="p-2 rounded-lg border border-[var(--cadence-border)] hover:bg-[var(--cadence-surface-muted)] text-[var(--cadence-text-muted)] transition-colors"
+        >
+          <Grid className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setControlCentreOpen(true)}
+          aria-label="Open Quick Control Centre"
+          title="Control Centre"
+          className="p-2 rounded-lg border border-[var(--cadence-border)] hover:bg-[var(--cadence-surface-muted)] text-[var(--cadence-text-muted)] transition-colors"
+        >
+          <Sliders className="w-4 h-4" />
         </button>
 
         <span className="hidden xl:inline font-mono-tabular text-xs text-[var(--cadence-text-muted)] whitespace-nowrap shrink-0">

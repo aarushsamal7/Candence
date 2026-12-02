@@ -259,6 +259,46 @@
         }
       },
       "required": ["groupId", "groupName", "subjectFocus", "ownerId", "createdAt"]
+    },
+    "EncryptedDiaryRecord": {
+      "title": "EncryptedDiaryRecord",
+      "description": "Client-side AES-GCM-256 encrypted diary backup document stored exclusively under the owner's user subtree.",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "salt": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "iv": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "ciphertext": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 120000
+        },
+        "iterations": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["entryId", "ownerId", "salt", "iv", "ciphertext", "iterations", "updatedAt"]
     }
   },
   "firestore": {
@@ -269,6 +309,10 @@
     "/users/{userId}/groupMemberships/{groupId}": {
       "schema": { "$ref": "#/entities/GroupMembership" },
       "description": "Index of study groups joined by the user."
+    },
+    "/users/{userId}/encryptedDiary/{entryId}": {
+      "schema": { "$ref": "#/entities/EncryptedDiaryRecord" },
+      "description": "End-to-end client-side encrypted diary entries belonging exclusively to the owner."
     },
     "/studyGroups/{groupId}": {
       "schema": { "$ref": "#/entities/StudyGroup" },

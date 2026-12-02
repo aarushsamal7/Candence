@@ -31,11 +31,24 @@ export const ParallaxBackground: React.FC = () => {
       setScrollY(window.scrollY || 0);
     };
 
+    const onOrientation = (e: DeviceOrientationEvent) => {
+      if (e.gamma == null || e.beta == null) return;
+      const nx = Math.max(-1, Math.min(1, e.gamma / 30));
+      const ny = Math.max(-1, Math.min(1, (e.beta - 35) / 30));
+      setPointer({ x: nx, y: ny });
+    };
+
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
+    if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
+      window.addEventListener('deviceorientation', onOrientation, { passive: true });
+    }
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('scroll', onScroll);
+      if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
+        window.removeEventListener('deviceorientation', onOrientation);
+      }
       if (raf) window.cancelAnimationFrame(raf);
     };
   }, [motionDisabled, settings.backgroundIllustration]);

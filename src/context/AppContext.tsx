@@ -37,6 +37,11 @@ import {
 import { audioEngine } from '../audio/audioEngine';
 import { toDateKey } from '../utils/calendarMath';
 import { deleteAttachmentBlob } from '../utils/fileVault';
+import {
+  resolveBodyFontStack,
+  resolveDisplayFontStack,
+  resolveNumberFontStack,
+} from '../utils/typography';
 
 const STORAGE_KEY = 'cadence_ecosystem_v3';
 
@@ -344,23 +349,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     root.style.setProperty('--cadence-font-size', `${settings.fontSize}px`);
     root.style.setProperty('--cadence-surface-alpha', String(alpha));
 
-    const fontMap: Record<AppSettings['fontFamily'], string> = {
-      arial: 'Arial, "Helvetica Neue", Helvetica, sans-serif',
-      'dm-sans': '"DM Sans", system-ui, sans-serif',
-      'plus-jakarta': '"Plus Jakarta Sans", system-ui, sans-serif',
-      fraunces: '"Fraunces", Georgia, serif',
-      'jetbrains-mono': '"JetBrains Mono", ui-monospace, monospace',
-    };
-    const chosenFont = fontMap[settings.fontFamily] ?? fontMap.arial;
-    root.style.setProperty('--cadence-font-body', chosenFont);
-    root.style.setProperty(
-      '--cadence-font-display',
-      settings.fontFamily === 'arial'
-        ? fontMap.arial
-        : settings.fontFamily === 'fraunces'
-          ? fontMap.fraunces
-          : '"Plus Jakarta Sans", Arial, system-ui, sans-serif'
-    );
+    const bodyFont = resolveBodyFontStack(settings.fontFamily);
+    const displayFont = resolveDisplayFontStack(settings.fontFamily);
+    const numberFont = resolveNumberFontStack(settings.fontFamily, settings.numberFontFamily);
+
+    root.style.setProperty('--cadence-font-body', bodyFont);
+    root.style.setProperty('--cadence-font-display', displayFont);
+    root.style.setProperty('--cadence-font-numbers', numberFont);
+    root.style.setProperty('--cadence-font-mono', numberFont);
   }, [settings]);
 
   // Global keyboard shortcuts (Cmd/Ctrl+K)

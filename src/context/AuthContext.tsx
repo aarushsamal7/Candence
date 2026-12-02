@@ -6,8 +6,9 @@ import {
   signInWithPopup,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { formatFirebaseAuthError, formatFirestoreActionError } from '../utils/firebaseHelpers';
 
 interface AuthContextValue {
   user: User | null;
@@ -33,6 +34,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthReady(true);
 
       if (nextUser && nextUser.emailVerified) {
+        const userPath = `users/${nextUser.uid}`;
         const userRef = doc(db, 'users', nextUser.uid);
         try {
           const snap = await getDoc(userRef);
@@ -50,21 +52,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               updatedAt: serverTimestamp(),
             });
           } else {
-            await setDoc(
-              userRef,
-              {
+            const existingData = snap.data();
+            if (existingData?.createdAt) {
+              await updateDoc(userRef, {
+                displayName,
+                email,
+                photoURL,
+                updatedAt: serverTimestamp(),
+              });
+            } else {
+              await setDoc(userRef, {
                 uid: nextUser.uid,
                 displayName,
                 email,
                 photoURL,
-                createdAt: snap.data().createdAt,
+                createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
-              },
-              { merge: true }
-            );
+              });
+            }
           }
         } catch (err) {
-          console.error('Failed to sync profile:', err);
+          try {
+            handleFirestoreError(err, OperationType.WRITE, userPath);
+          } catch (formatted) {
+            setAuthError(formatFirestoreActionError(formatted, 'Unable to sync your profile with Cloud Firestore.'));
+          }
         }
       }
     });
@@ -79,8 +91,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       provider.setCustomParameters({ prompt: 'select_account' });
       await signInWithPopup(auth, provider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
-      setAuthError(msg);
+      setAuthError(formatFirebaseAuthError(err));
     } finally {
       setSigningIn(false);
     }
@@ -91,8 +102,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await firebaseSignOut(auth);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to sign out.';
-      setAuthError(msg);
+      setAuthError(formatFirebaseAuthError(err));
     }
   };
 
@@ -129,7 +139,7 @@ export class FirestoreErrorBoundary extends Component<
   }
 
   static getDerivedStateFromError(error: Error) {
-    return { hasError: true, message: error.message };
+    return { hasError: true, message: formatFirestoreActionError(error, error.message) };
   }
 
   render() {

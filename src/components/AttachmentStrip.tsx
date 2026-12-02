@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  Download,
   FileText,
   Image as ImageIcon,
   PenLine,
@@ -14,7 +15,7 @@ import {
   createBlankSketchAttachment,
   formatFileSize,
 } from '../utils/attachmentHelper';
-import { deleteAttachmentBlob, saveAttachmentBlob } from '../utils/fileVault';
+import { deleteAttachmentBlob, getAttachmentBlob, saveAttachmentBlob } from '../utils/fileVault';
 import { AttachmentAnnotatorModal } from './AttachmentAnnotatorModal';
 
 interface AttachmentStripProps {
@@ -302,14 +303,42 @@ export const AttachmentStrip: React.FC<AttachmentStripProps> = ({
                       )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(att)}
-                    aria-label={`Remove attachment ${att.name}`}
-                    className="p-1 rounded text-red-500 hover:bg-red-500/10"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const blob = await getAttachmentBlob(att.id);
+                        let url: string | null = null;
+                        if (blob) {
+                          url = URL.createObjectURL(blob);
+                        } else if (att.previewDataUrl) {
+                          url = att.previewDataUrl;
+                        } else if (att.textContent) {
+                          url = URL.createObjectURL(new Blob([att.textContent], { type: att.mimeType || 'text/plain' }));
+                        }
+                        if (!url) return;
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = att.name;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        if (url.startsWith('blob:')) window.setTimeout(() => URL.revokeObjectURL(url!), 1500);
+                      }}
+                      aria-label={`Download attachment ${att.name}`}
+                      className="p-1 rounded hover:bg-[var(--cadence-surface-solid)] text-[var(--cadence-text-muted)]"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(att)}
+                      aria-label={`Remove attachment ${att.name}`}
+                      className="p-1 rounded text-red-500 hover:bg-red-500/10"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             );
