@@ -1,0 +1,8 @@
+{
+  "name": "Cadence — Study Calendar & Productivity Ecosystem",
+  "description": "An all-in-one academic command center featuring an intelligent study calendar, automated timetable scheduler, ambient sound mixer, background focus music, Pomodoro timer, task & note management, and real study analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

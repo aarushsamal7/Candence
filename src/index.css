@@ -1,0 +1,149 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --cadence-bg: #f8fafc;
+  --cadence-surface: rgba(255, 255, 255, 0.78);
+  --cadence-surface-solid: #ffffff;
+  --cadence-surface-muted: rgba(241, 245, 249, 0.72);
+  --cadence-border: rgba(15, 23, 42, 0.08);
+  --cadence-text: #0f172a;
+  --cadence-text-muted: #475569;
+  --cadence-accent: #2563eb;
+  --cadence-accent-fg: #ffffff;
+  --cadence-accent-soft: rgba(37, 99, 235, 0.1);
+  --cadence-blur: 18px;
+  --cadence-radius: 20px;
+  --cadence-font-display: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  --cadence-font-body: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  --cadence-font-serif: "Fraunces", Georgia, serif;
+  --cadence-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --cadence-font-size: 15px;
+}
+
+html,
+body {
+  font-family: var(--cadence-font-body);
+  font-size: var(--cadence-font-size);
+  background-color: var(--cadence-bg);
+  color: var(--cadence-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: var(--cadence-font-display);
+}
+
+.font-serif-editorial {
+  font-family: var(--cadence-font-serif);
+}
+
+.font-mono-tabular {
+  font-family: var(--cadence-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.glass-panel {
+  background: var(--cadence-surface);
+  backdrop-filter: blur(var(--cadence-blur)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--cadence-blur)) saturate(170%);
+  border: 1px solid var(--cadence-border);
+  border-radius: var(--cadence-radius);
+  box-shadow:
+    0 12px 34px -12px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease;
+}
+
+.dark .glass-panel {
+  box-shadow:
+    0 14px 36px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+.glass-panel-featured {
+  background:
+    radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.24), transparent 55%),
+    radial-gradient(circle at 18% 85%, rgba(245, 158, 11, 0.22), transparent 58%),
+    var(--cadence-surface);
+}
+
+.dark .glass-panel-featured {
+  background:
+    radial-gradient(circle at 82% 20%, rgba(45, 212, 191, 0.18), transparent 56%),
+    radial-gradient(circle at 15% 88%, rgba(59, 130, 246, 0.16), transparent 60%),
+    var(--cadence-surface);
+}
+
+.bento-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 18px 40px -14px rgba(15, 23, 42, 0.15),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.58);
+}
+
+.dark .bento-card:hover {
+  box-shadow:
+    0 18px 42px -12px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+}
+
+.glass-panel-muted {
+  background: var(--cadence-surface-muted);
+  backdrop-filter: blur(calc(var(--cadence-blur) * 0.6)) saturate(140%);
+  -webkit-backdrop-filter: blur(calc(var(--cadence-blur) * 0.6)) saturate(140%);
+  border: 1px solid var(--cadence-border);
+  border-radius: calc(var(--cadence-radius) - 6px);
+}
+
+@keyframes cadence-view-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cadence-view-enter {
+  animation: cadence-view-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+.high-contrast {
+  --cadence-border: rgba(128, 128, 128, 0.45);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+}

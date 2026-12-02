@@ -1,0 +1,237 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 12 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isGroupOwner(groupId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/studyGroups/$(groupId))
+        && get(/databases/$(database)/documents/studyGroups/$(groupId)).data.ownerId == request.auth.uid;
+    }
+
+    function isGroupMember(groupId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/studyGroups/$(groupId))
+        && exists(/databases/$(database)/documents/studyGroups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() <= 160
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupMembership(data, groupId) {
+      return data.keys().hasAll(['groupId', 'groupName', 'subjectFocus', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['groupId', 'groupName', 'subjectFocus', 'role', 'joinedAt'])
+        && data.groupId == groupId
+        && isValidId(data.groupId)
+        && data.groupName is string && data.groupName.size() >= 2 && data.groupName.size() <= 80
+        && data.subjectFocus is string && data.subjectFocus.size() >= 1 && data.subjectFocus.size() <= 40
+        && data.role in ['owner', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidStudyGroup(data) {
+      return data.keys().hasAll(['name', 'description', 'subjectFocus', 'inviteCode', 'isPublic', 'ownerId', 'ownerName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'subjectFocus', 'inviteCode', 'isPublic', 'ownerId', 'ownerName', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 300
+        && data.subjectFocus is string && data.subjectFocus.size() >= 1 && data.subjectFocus.size() <= 40
+        && isValidInviteCode(data.inviteCode)
+        && data.isPublic is bool
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupMember(data, memberId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'joinedAt'])
+        && data.uid == memberId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['owner', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidSharedSchedule(data, groupId) {
+      return data.keys().hasAll(['groupId', 'authorId', 'authorName', 'title', 'category', 'date', 'startTime', 'endTime', 'description', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['groupId', 'authorId', 'authorName', 'title', 'category', 'date', 'startTime', 'endTime', 'description', 'notes', 'createdAt', 'updatedAt'])
+        && data.groupId == groupId
+        && isValidId(data.groupId)
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^\\d{2}:\\d{2}$')
+        && data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^\\d{2}:\\d{2}$')
+        && data.description is string && data.description.size() <= 400
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupInvite(data) {
+      return data.keys().hasAll(['groupId', 'groupName', 'subjectFocus', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['groupId', 'groupName', 'subjectFocus', 'ownerId', 'createdAt'])
+        && isValidId(data.groupId)
+        && data.groupName is string && data.groupName.size() >= 2 && data.groupName.size() <= 80
+        && data.subjectFocus is string && data.subjectFocus.size() >= 1 && data.subjectFocus.size() <= 40
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp;
+    }
+
+    // Private User Profiles (PII Isolation: owner-only read & write)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // User's joined groups index
+      match /groupMemberships/{groupId} {
+        allow get: if isValidId(userId) && isValidId(groupId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(groupId)
+          && isOwner(userId)
+          && isValidGroupMembership(incoming(), groupId)
+          && incoming().joinedAt == request.time
+          && existsAfter(/databases/$(database)/documents/studyGroups/$(groupId)/members/$(userId));
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(groupId) && isOwner(userId);
+      }
+    }
+
+    // Study Groups
+    match /studyGroups/{groupId} {
+      allow get: if isValidId(groupId) && isSignedIn() && (existing().isPublic == true || isGroupMember(groupId));
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isValidId(groupId)
+        && isSignedIn()
+        && isValidStudyGroup(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/studyGroups/$(groupId)/members/$(request.auth.uid));
+      allow update: if isValidId(groupId)
+        && isGroupOwner(groupId)
+        && isValidStudyGroup(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'subjectFocus', 'isPublic', 'updatedAt']);
+      allow delete: if isValidId(groupId) && isGroupOwner(groupId);
+
+      // Members subcollection (Master Gate & Zero Self-Escalation)
+      match /members/{memberId} {
+        allow get: if isValidId(groupId) && isValidId(memberId) && isGroupMember(groupId);
+        allow list: if isValidId(groupId) && isGroupMember(groupId);
+        allow create: if isValidId(groupId)
+          && isValidId(memberId)
+          && isOwner(memberId)
+          && isValidGroupMember(incoming(), memberId)
+          && incoming().joinedAt == request.time
+          && existsAfter(/databases/$(database)/documents/studyGroups/$(groupId))
+          && (
+            (incoming().role == 'member' && getAfter(/databases/$(database)/documents/studyGroups/$(groupId)).data.ownerId != request.auth.uid)
+            || (incoming().role == 'owner' && getAfter(/databases/$(database)/documents/studyGroups/$(groupId)).data.ownerId == request.auth.uid)
+          );
+        allow update: if false;
+        allow delete: if isValidId(groupId)
+          && isValidId(memberId)
+          && (isOwner(memberId) || isGroupOwner(groupId));
+      }
+
+      // Shared Schedules subcollection (Master Gate on parent group & membership)
+      match /sharedSchedules/{scheduleId} {
+        allow get: if isValidId(groupId) && isValidId(scheduleId) && isGroupMember(groupId);
+        allow list: if isValidId(groupId) && isGroupMember(groupId);
+        allow create: if isValidId(groupId)
+          && isValidId(scheduleId)
+          && isGroupMember(groupId)
+          && isValidSharedSchedule(incoming(), groupId)
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(groupId)
+          && isValidId(scheduleId)
+          && isGroupMember(groupId)
+          && isValidSharedSchedule(incoming(), groupId)
+          && (existing().authorId == request.auth.uid || isGroupOwner(groupId))
+          && incoming().groupId == existing().groupId
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'date', 'startTime', 'endTime', 'description', 'notes', 'updatedAt']);
+        allow delete: if isValidId(groupId)
+          && isValidId(scheduleId)
+          && isGroupMember(groupId)
+          && (existing().authorId == request.auth.uid || isGroupOwner(groupId));
+      }
+    }
+
+    // Group Invites lookup (get-only, zero list scraping)
+    match /groupInvites/{inviteCode} {
+      allow get: if isValidInviteCode(inviteCode) && isSignedIn();
+      allow list: if false;
+      allow create: if isValidInviteCode(inviteCode)
+        && isSignedIn()
+        && isValidGroupInvite(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/studyGroups/$(incoming().groupId))
+        && getAfter(/databases/$(database)/documents/studyGroups/$(incoming().groupId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidInviteCode(inviteCode) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+  }
+}
